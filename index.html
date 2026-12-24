@@ -85,12 +85,31 @@ let products=[];
 let productsLoaded=false;
 let cart=[];
 let productsError='';
+function parseList(value){
+ if(Array.isArray(value)) return value.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');
+ if(value===null||value===undefined||value==='') return [];
+ if(typeof value==='string'){
+  try{const parsed=JSON.parse(value);if(Array.isArray(parsed))return parsed.filter(x=>x!==null&&String(x).trim()!=='');}catch(e){}
+  return value.split(',').map(x=>x.trim()).filter(Boolean);
+ }
+ return [];
+}
 async function loadProducts(){
  try{
   if(!supabaseClient) throw new Error('تعذر الاتصال بخدمة المتجر. تحقق من اتصال الإنترنت.');
   const {data,error}=await supabaseClient.from('products').select('*').order('id',{ascending:true});
   if(error) throw error;
-  products=(data||[]).map(row=>({id:row.id,name:row.name,category:row.category,price:Number(row.price),oldPrice:Number(row.old_price||0),sizes:row.sizes||[],colors:row.colors||[],image:row.image||'',description:row.description||''}));
+  products=(data||[]).map(row=>({
+   id:row.id,
+   name:row.Name??row.name??'',
+   category:row.Category??row.category??'',
+   price:Number(row.Pric??row.price??0),
+   oldPrice:Number(row.OldPrice??row.old_price??0),
+   sizes:parseList(row.Sizes??row.sizes),
+   colors:parseList(row.Colors??row.colors),
+   image:row.Image??row.image??'',
+   description:row.Description??row.description??''
+  }));
   productsLoaded=true;productsError='';renderProducts();
  }catch(e){productsLoaded=false;productsError=e.message||'تعذر تحميل المنتجات.';renderProducts();}
 }
@@ -202,7 +221,7 @@ async function saveProduct(id){
  if(!adminAuthorized){adminLoginForm('سجّل الدخول أولاً.');return;}
  let name=document.getElementById('pName').value.trim(),price=Number(document.getElementById('pPrice').value);
  if(!name||price<=0){alert('أدخل اسم المنتج وسعراً صحيحاً.');return;}
- const obj={name,category:document.getElementById('pCat').value,price,old_price:0,sizes:document.getElementById('pSizes').value.split(',').map(x=>x.trim()).filter(Boolean),colors:document.getElementById('pColors').value.split(',').map(x=>x.trim()).filter(Boolean),image:document.getElementById('pImage').value.trim(),description:document.getElementById('pDesc').value.trim()};
+ const obj={Name:name,Category:document.getElementById('pCat').value,Pric:price,OldPrice:0,Sizes:document.getElementById('pSizes').value.split(',').map(x=>x.trim()).filter(Boolean),Colors:document.getElementById('pColors').value.split(',').map(x=>x.trim()).filter(Boolean),Image:document.getElementById('pImage').value.trim(),Description:document.getElementById('pDesc').value.trim()};
  try{
   const result=id?await supabaseClient.from('products').update(obj).eq('id',id):await supabaseClient.from('products').insert(obj);
   if(result.error)throw result.error;
